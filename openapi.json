@@ -28,6 +28,11 @@
     {
       "name": "Account",
       "description": "Plan, credits and rate limit of the calling key. Free."
+    },
+    {
+      "name": "Scrapers",
+      "description": "Closed beta: dedicated scrapers for public X (Twitter) data. Same API key and credits; needs scraper access. Results kept 7 days. Docs: /docs/scrapers",
+      "x-product-only": true
     }
   ],
   "paths": {
@@ -742,6 +747,1332 @@
           }
         }
       }
+    },
+    "/v1/scrapers": {
+      "x-product-only": true,
+      "get": {
+        "operationId": "listScrapers",
+        "tags": [
+          "Scrapers"
+        ],
+        "summary": "List the scrapers",
+        "description": "Every scraper with its inputs, fields and the price per result on your plan. Free.",
+        "responses": {
+          "200": {
+            "description": "The catalogue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "plan_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "scrapers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "plan_id": "starter",
+                  "scrapers": [
+                    {
+                      "agent": "x_profile",
+                      "name": "Profile Details",
+                      "status": "live",
+                      "summary": "Public X profiles by handle, with exact numbers.",
+                      "credits_per_result": 0.112
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "UNAUTHORIZED",
+                    "message": "Missing API key or session."
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SCRAPER_ACCESS_REQUIRED: the account has no scraper access yet (closed beta).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "SCRAPER_ACCESS_REQUIRED",
+                    "code": "scraper_access_required",
+                    "message": "Scrapers are in beta. Request access on livewebdata.com/scrapers."
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: a limit (calls per minute, one run at a time, requests per day). Wait the seconds in Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "RATE_LIMITED",
+                    "message": "Too many requests. Wait the seconds in Retry-After."
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SCRAPERS_NOT_CONFIGURED or SERVICE_UNAVAILABLE: the scrapers are busy or paused. Retry after Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "SERVICE_UNAVAILABLE",
+                    "message": "The scrapers are temporarily unavailable. Please try again."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scrapers/{agent}/quote": {
+      "x-product-only": true,
+      "post": {
+        "operationId": "quoteScraperRun",
+        "tags": [
+          "Scrapers"
+        ],
+        "summary": "Price a run",
+        "description": "What these inputs would cost on your plan, and how long they take. Free.",
+        "parameters": [
+          {
+            "name": "agent",
+            "in": "path",
+            "required": true,
+            "description": "The scraper: x_profile, x_posts, x_post or x_profile_posts (GET /v1/scrapers lists them).",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+            },
+            "example": "x_profile"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Inputs per scraper: `handles` (x_profile, x_posts, x_profile_posts; up to 100), `posts` (x_post; ids or links, up to 100).",
+                "properties": {
+                  "handles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "description": "X handles, @handles or profile links."
+                  },
+                  "handle": {
+                    "type": "string",
+                    "description": "x_posts: one handle instead of handles."
+                  },
+                  "posts": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "description": "x_post: post ids or post links."
+                  },
+                  "max_posts": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "description": "x_posts: posts per profile (X shows a logged-out visitor 5)."
+                  },
+                  "full": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "x_post: false = light mode, faster and cheaper, without views, reposts, bookmarks and quotes."
+                  },
+                  "max_credits": {
+                    "type": "number",
+                    "description": "Refuse the run (free) when it may cost more (400 MAX_CREDITS_EXCEEDED)."
+                  }
+                }
+              },
+              "examples": {
+                "profiles": {
+                  "summary": "Two profiles",
+                  "value": {
+                    "handles": [
+                      "binance",
+                      "@coinbase"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The quote.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "agent": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "max_results": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "max_billed_results": {
+                      "type": "integer"
+                    },
+                    "estimated_seconds": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "estimated_seconds_at_most": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "Plan with this: the scrapers pace their requests to X."
+                    },
+                    "credits_per_result": {
+                      "type": "number",
+                      "description": "On the caller's plan."
+                    },
+                    "max_credits": {
+                      "type": "number",
+                      "description": "The most the run can cost."
+                    }
+                  }
+                },
+                "example": {
+                  "agent": "x_profile",
+                  "items": 2,
+                  "max_results": 2,
+                  "max_billed_results": 2,
+                  "estimated_seconds": 3,
+                  "estimated_seconds_at_most": 19,
+                  "credits_per_result": 0.112,
+                  "max_credits": 0.224
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST: wrong inputs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "INVALID_REQUEST",
+                    "message": "unknown input field(s) for x_profile: proxies"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "UNAUTHORIZED",
+                    "message": "Missing API key or session."
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SCRAPER_ACCESS_REQUIRED: the account has no scraper access yet (closed beta).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "SCRAPER_ACCESS_REQUIRED",
+                    "code": "scraper_access_required",
+                    "message": "Scrapers are in beta. Request access on livewebdata.com/scrapers."
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: unknown scraper.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "NOT_FOUND",
+                    "message": "Not found."
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: a limit (calls per minute, one run at a time, requests per day). Wait the seconds in Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "RATE_LIMITED",
+                    "message": "Too many requests. Wait the seconds in Retry-After."
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SCRAPERS_NOT_CONFIGURED or SERVICE_UNAVAILABLE: the scrapers are busy or paused. Retry after Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "SERVICE_UNAVAILABLE",
+                    "message": "The scrapers are temporarily unavailable. Please try again."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scrapers/{agent}/runs": {
+      "x-product-only": true,
+      "post": {
+        "operationId": "startScraperRun",
+        "tags": [
+          "Scrapers"
+        ],
+        "summary": "Start a run",
+        "description": "Starts a background run and answers 202 with its run_id. Poll GET /v1/scrapers/runs/{run_id} until done. Billed once when done, for results delivered only.",
+        "parameters": [
+          {
+            "name": "agent",
+            "in": "path",
+            "required": true,
+            "description": "The scraper: x_profile, x_posts, x_post or x_profile_posts (GET /v1/scrapers lists them).",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+            },
+            "example": "x_profile"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "8–128 characters of A–Z a–z 0–9 _ - : . A retry with the same key and body answers the same run (Idempotent-Replayed: true).",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_\\-:.]{8,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Inputs per scraper: `handles` (x_profile, x_posts, x_profile_posts; up to 100), `posts` (x_post; ids or links, up to 100).",
+                "properties": {
+                  "handles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "description": "X handles, @handles or profile links."
+                  },
+                  "handle": {
+                    "type": "string",
+                    "description": "x_posts: one handle instead of handles."
+                  },
+                  "posts": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "description": "x_post: post ids or post links."
+                  },
+                  "max_posts": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "description": "x_posts: posts per profile (X shows a logged-out visitor 5)."
+                  },
+                  "full": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "x_post: false = light mode, faster and cheaper, without views, reposts, bookmarks and quotes."
+                  },
+                  "max_credits": {
+                    "type": "number",
+                    "description": "Refuse the run (free) when it may cost more (400 MAX_CREDITS_EXCEEDED)."
+                  }
+                }
+              },
+              "examples": {
+                "profiles": {
+                  "summary": "Two profiles, at most 1 credit",
+                  "value": {
+                    "handles": [
+                      "binance",
+                      "@coinbase"
+                    ],
+                    "max_credits": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "run_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "starting",
+                        "queued",
+                        "running",
+                        "done",
+                        "failed"
+                      ]
+                    },
+                    "quote": {
+                      "type": "object",
+                      "properties": {
+                        "agent": {
+                          "type": "string"
+                        },
+                        "items": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "max_results": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "max_billed_results": {
+                          "type": "integer"
+                        },
+                        "estimated_seconds": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "estimated_seconds_at_most": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Plan with this: the scrapers pace their requests to X."
+                        },
+                        "credits_per_result": {
+                          "type": "number",
+                          "description": "On the caller's plan."
+                        },
+                        "max_credits": {
+                          "type": "number",
+                          "description": "The most the run can cost."
+                        }
+                      }
+                    },
+                    "expires_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  }
+                },
+                "example": {
+                  "run_id": "3f1c2a8e-5b7d-4c2e-9a10-6d4e2b1f0c77",
+                  "status": "queued",
+                  "quote": {
+                    "agent": "x_profile",
+                    "items": 2,
+                    "max_results": 2,
+                    "max_billed_results": 2,
+                    "estimated_seconds": 3,
+                    "estimated_seconds_at_most": 19,
+                    "credits_per_result": 0.112,
+                    "max_credits": 0.224
+                  },
+                  "expires_at": "2026-12-15T09:00:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_REQUEST (wrong inputs) or MAX_CREDITS_EXCEEDED (with the quote); nothing charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "MAX_CREDITS_EXCEEDED",
+                    "code": "max_credits_exceeded",
+                    "message": "The run may cost up to 0.224 credits, above max_credits 0.1.",
+                    "quote": {
+                      "agent": "x_profile",
+                      "items": 2,
+                      "max_results": 2,
+                      "max_billed_results": 2,
+                      "estimated_seconds": 3,
+                      "estimated_seconds_at_most": 19,
+                      "credits_per_result": 0.112,
+                      "max_credits": 0.224
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "UNAUTHORIZED",
+                    "message": "Missing API key or session."
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "INSUFFICIENT_CREDITS: not enough credits for the run (with the quote).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "INSUFFICIENT_CREDITS",
+                    "code": "insufficient_credits",
+                    "message": "Not enough credits for this run.",
+                    "quote": {
+                      "agent": "x_profile",
+                      "items": 2,
+                      "max_results": 2,
+                      "max_billed_results": 2,
+                      "estimated_seconds": 3,
+                      "estimated_seconds_at_most": 19,
+                      "credits_per_result": 0.112,
+                      "max_credits": 0.224
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SCRAPER_ACCESS_REQUIRED: the account has no scraper access yet (closed beta).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "SCRAPER_ACCESS_REQUIRED",
+                    "code": "scraper_access_required",
+                    "message": "Scrapers are in beta. Request access on livewebdata.com/scrapers."
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: unknown scraper.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "NOT_FOUND",
+                    "message": "Not found."
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Idempotency-Key was used before. CONFLICT: its start is still in progress (retry with the same key) or it was used with a different body. IDEMPOTENCY_UNCERTAIN (code start_uncertain, with run_id): the previous start's outcome is uncertain; use a new Idempotency-Key to start a new run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "examples": {
+                  "still_in_progress": {
+                    "summary": "Start still in progress",
+                    "value": {
+                      "error": {
+                        "tag": "CONFLICT",
+                        "message": "a request with this Idempotency-Key is still in progress"
+                      }
+                    }
+                  },
+                  "different_request": {
+                    "summary": "Key reused with a different body",
+                    "value": {
+                      "error": {
+                        "tag": "CONFLICT",
+                        "message": "Idempotency-Key was already used with a different request"
+                      }
+                    }
+                  },
+                  "start_uncertain": {
+                    "summary": "Previous start had an uncertain outcome",
+                    "value": {
+                      "error": {
+                        "tag": "IDEMPOTENCY_UNCERTAIN",
+                        "code": "start_uncertain",
+                        "run_id": "3f1c2a8e-5b7d-4c2e-9a10-6d4e2b1f0c77",
+                        "message": "the previous attempt with this Idempotency-Key had an uncertain outcome; use a new Idempotency-Key to start a new run"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: a limit (calls per minute, one run at a time, requests per day). Wait the seconds in Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "RATE_LIMITED",
+                    "message": "Too many requests. Wait the seconds in Retry-After."
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SCRAPERS_NOT_CONFIGURED or SERVICE_UNAVAILABLE: the scrapers are busy or paused. Retry after Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "SERVICE_UNAVAILABLE",
+                    "message": "The scrapers are temporarily unavailable. Please try again."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scrapers/runs": {
+      "x-product-only": true,
+      "get": {
+        "operationId": "listScraperRuns",
+        "tags": [
+          "Scrapers"
+        ],
+        "summary": "List your runs",
+        "description": "Your runs of the last 7 days, newest first. Free.",
+        "responses": {
+          "200": {
+            "description": "The runs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "runs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "run_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "agent": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "starting",
+                              "queued",
+                              "running",
+                              "done",
+                              "failed"
+                            ]
+                          },
+                          "inputs": {
+                            "type": "integer"
+                          },
+                          "billed_results": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "credits": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "finished_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "expires_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "runs": [
+                    {
+                      "run_id": "3f1c2a8e-5b7d-4c2e-9a10-6d4e2b1f0c77",
+                      "agent": "x_profile",
+                      "status": "done",
+                      "inputs": 2,
+                      "billed_results": 2,
+                      "credits": 0.224,
+                      "created_at": "2026-12-08T09:00:00.000Z",
+                      "finished_at": "2026-12-08T09:00:27.000Z",
+                      "expires_at": "2026-12-15T09:00:00.000Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "UNAUTHORIZED",
+                    "message": "Missing API key or session."
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SCRAPER_ACCESS_REQUIRED: the account has no scraper access yet (closed beta).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "SCRAPER_ACCESS_REQUIRED",
+                    "code": "scraper_access_required",
+                    "message": "Scrapers are in beta. Request access on livewebdata.com/scrapers."
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: a limit (calls per minute, one run at a time, requests per day). Wait the seconds in Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "RATE_LIMITED",
+                    "message": "Too many requests. Wait the seconds in Retry-After."
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SCRAPERS_NOT_CONFIGURED or SERVICE_UNAVAILABLE: the scrapers are busy or paused. Retry after Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "SERVICE_UNAVAILABLE",
+                    "message": "The scrapers are temporarily unavailable. Please try again."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scrapers/runs/{run_id}": {
+      "x-product-only": true,
+      "get": {
+        "operationId": "getScraperRun",
+        "tags": [
+          "Scrapers"
+        ],
+        "summary": "Run status, bill and first rows",
+        "description": "Poll every 2–5 seconds until status is done or failed. Free.",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "description": "The run's id from POST /v1/scrapers/{agent}/runs.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "3f1c2a8e-5b7d-4c2e-9a10-6d4e2b1f0c77"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "run_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "agent": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "starting",
+                        "queued",
+                        "running",
+                        "done",
+                        "failed"
+                      ]
+                    },
+                    "progress": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "bill": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "items": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "results": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "billed_results": {
+                              "type": "integer"
+                            },
+                            "credits_per_result": {
+                              "type": "number"
+                            },
+                            "credits": {
+                              "type": "number",
+                              "description": "Charged once, when the run is done."
+                            },
+                            "failed": {
+                              "type": "array",
+                              "description": "Inputs not found or not public: returned as a status row, not billed.",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "item": {
+                                    "type": [
+                                      "string",
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "note": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "preview": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "description": "The first rows while available, or null once upstream no longer holds them; download all of them from /results.",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "finished_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "expires_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "description": "Results are kept 7 days (null until upstream sets an expiry)."
+                    }
+                  }
+                },
+                "example": {
+                  "run_id": "3f1c2a8e-5b7d-4c2e-9a10-6d4e2b1f0c77",
+                  "agent": "x_profile",
+                  "status": "done",
+                  "progress": null,
+                  "bill": {
+                    "items": 2,
+                    "results": 2,
+                    "billed_results": 2,
+                    "credits_per_result": 0.112,
+                    "credits": 0.224,
+                    "failed": []
+                  },
+                  "preview": [
+                    {
+                      "handle": "binance",
+                      "status": "ok",
+                      "followers": 16071650
+                    }
+                  ],
+                  "error": null,
+                  "created_at": "2026-12-08T09:00:00.000Z",
+                  "finished_at": "2026-12-08T09:00:27.000Z",
+                  "expires_at": "2026-12-15T09:00:00.000Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "UNAUTHORIZED",
+                    "message": "Missing API key or session."
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SCRAPER_ACCESS_REQUIRED: the account has no scraper access yet (closed beta).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "SCRAPER_ACCESS_REQUIRED",
+                    "code": "scraper_access_required",
+                    "message": "Scrapers are in beta. Request access on livewebdata.com/scrapers."
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such run of yours, or older than 7 days.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "NOT_FOUND",
+                    "message": "Not found."
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: a limit (calls per minute, one run at a time, requests per day). Wait the seconds in Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "RATE_LIMITED",
+                    "message": "Too many requests. Wait the seconds in Retry-After."
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SCRAPERS_NOT_CONFIGURED or SERVICE_UNAVAILABLE: the scrapers are busy or paused. Retry after Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "SERVICE_UNAVAILABLE",
+                    "message": "The scrapers are temporarily unavailable. Please try again."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scrapers/runs/{run_id}/results": {
+      "x-product-only": true,
+      "get": {
+        "operationId": "getScraperResults",
+        "tags": [
+          "Scrapers"
+        ],
+        "summary": "Download all rows",
+        "description": "Every row of a done run. Free.",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "description": "The run's id from POST /v1/scrapers/{agent}/runs.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "3f1c2a8e-5b7d-4c2e-9a10-6d4e2b1f0c77"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "jsonl",
+                "csv"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rows: json (one array), jsonl (one row per line) or csv.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                },
+                "example": [
+                  {
+                    "scraper": "x_profile",
+                    "handle": "binance",
+                    "status": "ok",
+                    "followers": 16071650
+                  }
+                ]
+              },
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "{\"scraper\":\"x_profile\",\"handle\":\"binance\",\"status\":\"ok\",\"followers\":16071650}\n"
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "scraper,handle,status,followers\r\nx_profile,binance,ok,16071650\r\n"
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "UNAUTHORIZED",
+                    "message": "Missing API key or session."
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SCRAPER_ACCESS_REQUIRED: the account has no scraper access yet (closed beta).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "SCRAPER_ACCESS_REQUIRED",
+                    "code": "scraper_access_required",
+                    "message": "Scrapers are in beta. Request access on livewebdata.com/scrapers."
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such run of yours.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "NOT_FOUND",
+                    "message": "Not found."
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT: code run_not_done (poll the run first) or results_expired (older than 7 days).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "examples": {
+                  "run_not_done": {
+                    "summary": "Run not done yet",
+                    "value": {
+                      "error": {
+                        "tag": "CONFLICT",
+                        "code": "run_not_done",
+                        "message": "the run is running; results are available once it is done"
+                      }
+                    }
+                  },
+                  "results_expired": {
+                    "summary": "Results expired",
+                    "value": {
+                      "error": {
+                        "tag": "CONFLICT",
+                        "code": "results_expired",
+                        "message": "results are no longer available (they are kept 7 days)"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: a limit (calls per minute, one run at a time, requests per day). Wait the seconds in Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "RATE_LIMITED",
+                    "message": "Too many requests. Wait the seconds in Retry-After."
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SCRAPERS_NOT_CONFIGURED or SERVICE_UNAVAILABLE: the scrapers are busy or paused. Retry after Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScraperError"
+                },
+                "example": {
+                  "error": {
+                    "tag": "SERVICE_UNAVAILABLE",
+                    "message": "The scrapers are temporarily unavailable. Please try again."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1304,6 +2635,51 @@
           "rateLimit",
           "periodEndsAt"
         ]
+      },
+      "ScraperError": {
+        "x-product-only": true,
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "tag",
+              "message"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "tag": {
+                "type": "string",
+                "description": "Machine-readable kind, e.g. INVALID_REQUEST, SCRAPER_ACCESS_REQUIRED, INSUFFICIENT_CREDITS."
+              },
+              "message": {
+                "type": "string",
+                "description": "Human-readable reason."
+              },
+              "code": {
+                "type": "string",
+                "description": "A finer reason, e.g. scraper_access_required, max_credits_exceeded, run_not_done, results_expired."
+              },
+              "quote": {
+                "type": "object",
+                "description": "MAX_CREDITS_EXCEEDED and INSUFFICIENT_CREDITS: the run's quote (as POST /v1/scrapers/{agent}/quote answers it)."
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The run this error is about, when there is one."
+              },
+              "field": {
+                "type": "string",
+                "description": "The request field or header that was refused, e.g. format or Idempotency-Key."
+              }
+            }
+          }
+        }
       }
     }
   }
