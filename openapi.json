@@ -912,12 +912,6 @@
                     "maxItems": 100,
                     "description": "x_post: post ids or post links."
                   },
-                  "max_posts": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 5,
-                    "description": "x_posts: posts per profile (X shows a logged-out visitor 5)."
-                  },
                   "full": {
                     "type": "boolean",
                     "default": true,
@@ -1164,12 +1158,6 @@
                     },
                     "maxItems": 100,
                     "description": "x_post: post ids or post links."
-                  },
-                  "max_posts": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 5,
-                    "description": "x_posts: posts per profile (X shows a logged-out visitor 5)."
                   },
                   "full": {
                     "type": "boolean",
