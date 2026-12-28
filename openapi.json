@@ -31,7 +31,7 @@
     },
     {
       "name": "Scrapers",
-      "description": "Closed beta: dedicated scrapers for public X (Twitter) data. Same API key and credits; needs scraper access. Results kept 7 days. Docs: /docs/scrapers",
+      "description": "Closed beta: dedicated scrapers for public social media and e-commerce data (X, Amazon Best Sellers). Same API key and credits; needs scraper access. Results kept 7 days. Docs: /docs/scrapers",
       "x-product-only": true
     }
   ],
@@ -876,7 +876,7 @@
             "name": "agent",
             "in": "path",
             "required": true,
-            "description": "The scraper: x_profile, x_posts, x_post or x_profile_posts (GET /v1/scrapers lists them).",
+            "description": "The scraper: x_profile, x_posts, x_post, x_profile_posts or amazon_bestsellers (GET /v1/scrapers lists them).",
             "schema": {
               "type": "string",
               "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
@@ -890,7 +890,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "Inputs per scraper: `handles` (x_profile, x_posts, x_profile_posts; up to 100), `posts` (x_post; ids or links, up to 100).",
+                "description": "Inputs per scraper: `handles` (x_profile, x_profile_posts: up to 100; x_posts: up to 10), `posts` (x_post; ids or links, up to 100), `items` / `urls` / `url` / `category` + `country` + `top` (amazon_bestsellers: up to 25 lists, top 1–100 per list).",
                 "properties": {
                   "handles": {
                     "type": "array",
@@ -898,7 +898,7 @@
                       "type": "string"
                     },
                     "maxItems": 100,
-                    "description": "X handles, @handles or profile links."
+                    "description": "X handles, @handles or profile links. At most 100; x_posts at most 10."
                   },
                   "handle": {
                     "type": "string",
@@ -917,6 +917,51 @@
                     "default": true,
                     "description": "x_post: false = light mode, faster and cheaper, without views, reposts, bookmarks and quotes."
                   },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 25,
+                    "description": "amazon_bestsellers: best-seller list URLs or category names (up to 25)."
+                  },
+                  "urls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 25,
+                    "description": "amazon_bestsellers: best-seller list URLs (up to 25)."
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "amazon_bestsellers: one best-seller list URL."
+                  },
+                  "country": {
+                    "type": "string",
+                    "description": "amazon_bestsellers: marketplace country code (e.g. us, de, jp)."
+                  },
+                  "category": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 25
+                      }
+                    ],
+                    "description": "amazon_bestsellers: category id or name (one or up to 25)."
+                  },
+                  "top": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "description": "amazon_bestsellers: results per list, 1 to 100."
+                  },
                   "max_credits": {
                     "type": "number",
                     "description": "Refuse the run (free) when it may cost more (400 MAX_CREDITS_EXCEEDED)."
@@ -931,6 +976,17 @@
                       "binance",
                       "@coinbase"
                     ]
+                  }
+                },
+                "bestsellers": {
+                  "summary": "amazon_bestsellers: two categories, top 50",
+                  "value": {
+                    "country": "us",
+                    "category": [
+                      "kitchen",
+                      "electronics"
+                    ],
+                    "top": 50
                   }
                 }
               }
@@ -1113,7 +1169,7 @@
             "name": "agent",
             "in": "path",
             "required": true,
-            "description": "The scraper: x_profile, x_posts, x_post or x_profile_posts (GET /v1/scrapers lists them).",
+            "description": "The scraper: x_profile, x_posts, x_post, x_profile_posts or amazon_bestsellers (GET /v1/scrapers lists them).",
             "schema": {
               "type": "string",
               "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
@@ -1137,7 +1193,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "Inputs per scraper: `handles` (x_profile, x_posts, x_profile_posts; up to 100), `posts` (x_post; ids or links, up to 100).",
+                "description": "Inputs per scraper: `handles` (x_profile, x_profile_posts: up to 100; x_posts: up to 10), `posts` (x_post; ids or links, up to 100), `items` / `urls` / `url` / `category` + `country` + `top` (amazon_bestsellers: up to 25 lists, top 1–100 per list).",
                 "properties": {
                   "handles": {
                     "type": "array",
@@ -1145,7 +1201,7 @@
                       "type": "string"
                     },
                     "maxItems": 100,
-                    "description": "X handles, @handles or profile links."
+                    "description": "X handles, @handles or profile links. At most 100; x_posts at most 10."
                   },
                   "handle": {
                     "type": "string",
@@ -1164,6 +1220,51 @@
                     "default": true,
                     "description": "x_post: false = light mode, faster and cheaper, without views, reposts, bookmarks and quotes."
                   },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 25,
+                    "description": "amazon_bestsellers: best-seller list URLs or category names (up to 25)."
+                  },
+                  "urls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 25,
+                    "description": "amazon_bestsellers: best-seller list URLs (up to 25)."
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "amazon_bestsellers: one best-seller list URL."
+                  },
+                  "country": {
+                    "type": "string",
+                    "description": "amazon_bestsellers: marketplace country code (e.g. us, de, jp)."
+                  },
+                  "category": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 25
+                      }
+                    ],
+                    "description": "amazon_bestsellers: category id or name (one or up to 25)."
+                  },
+                  "top": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "description": "amazon_bestsellers: results per list, 1 to 100."
+                  },
                   "max_credits": {
                     "type": "number",
                     "description": "Refuse the run (free) when it may cost more (400 MAX_CREDITS_EXCEEDED)."
@@ -1179,6 +1280,17 @@
                       "@coinbase"
                     ],
                     "max_credits": 1
+                  }
+                },
+                "bestsellers": {
+                  "summary": "amazon_bestsellers: two categories, top 50",
+                  "value": {
+                    "country": "us",
+                    "category": [
+                      "kitchen",
+                      "electronics"
+                    ],
+                    "top": 50
                   }
                 }
               }
