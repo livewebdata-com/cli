@@ -890,7 +890,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "Inputs per scraper: `handles` (x_profile, x_profile_posts: up to 100; x_posts: up to 10), `posts` (x_post; ids or links, up to 100), `items` / `urls` / `url` / `category` + `country` + `top` (amazon_bestsellers: up to 25 lists, top 1–100 per list).",
+                "description": "Inputs per scraper: `handles` (x_profile, x_profile_posts: up to 100; x_posts: up to 10), `posts` (x_post; ids or links, up to 100), `items` / `urls` / `url` / `category` + `country` + `top` (amazon_bestsellers: categories per run by plan, 10 on Free and Lite up to 200 on Enterprise; top 1–100 per list).",
                 "properties": {
                   "handles": {
                     "type": "array",
@@ -951,10 +951,10 @@
                         "items": {
                           "type": "string"
                         },
-                        "maxItems": 25
+                        "maxItems": 200
                       }
                     ],
-                    "description": "amazon_bestsellers: category id or name (one or up to 25)."
+                    "description": "amazon_bestsellers: category id or name, one or a list. Categories per run by plan: Free and Lite 10, Starter 25, Developer 50, Business 100, Enterprise and Custom 200."
                   },
                   "top": {
                     "type": "integer",
@@ -1193,7 +1193,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "Inputs per scraper: `handles` (x_profile, x_profile_posts: up to 100; x_posts: up to 10), `posts` (x_post; ids or links, up to 100), `items` / `urls` / `url` / `category` + `country` + `top` (amazon_bestsellers: up to 25 lists, top 1–100 per list).",
+                "description": "Inputs per scraper: `handles` (x_profile, x_profile_posts: up to 100; x_posts: up to 10), `posts` (x_post; ids or links, up to 100), `items` / `urls` / `url` / `category` + `country` + `top` (amazon_bestsellers: categories per run by plan, 10 on Free and Lite up to 200 on Enterprise; top 1–100 per list).",
                 "properties": {
                   "handles": {
                     "type": "array",
@@ -1254,10 +1254,10 @@
                         "items": {
                           "type": "string"
                         },
-                        "maxItems": 25
+                        "maxItems": 200
                       }
                     ],
-                    "description": "amazon_bestsellers: category id or name (one or up to 25)."
+                    "description": "amazon_bestsellers: category id or name, one or a list. Categories per run by plan: Free and Lite 10, Starter 25, Developer 50, Business 100, Enterprise and Custom 200."
                   },
                   "top": {
                     "type": "integer",
